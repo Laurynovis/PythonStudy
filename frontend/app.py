@@ -1,46 +1,67 @@
+"""
+Aplicação Streamlit principal - Chat com PDF usando RAG
+"""
+
 import streamlit as st
-import requests
+from config import PAGE_TITLE, PAGE_ICON, PAGE_LAYOUT
+from ui_components import (
+    render_header,
+    render_pdf_upload_section,
+    process_pdf_button,
+    render_chat_messages,
+    render_chat_input,
+    handle_user_message,
+    render_sidebar_info
+)
 
-st.set_page_config(page_title="Client - Chat PDF")
 
-st.title("Rag brabo")
+def initialize_session_state():
+    """Inicializa o estado da sessão"""
+    if "messages" not in st.session_state:
+        st.session_state.messages = []
+    if "pdf_processed" not in st.session_state:
+        st.session_state.pdf_processed = False
 
-# URL do seu Backend FastAPI
-API_URL = "http://localhost:8080"
 
-with st.sidebar:
-    uploaded_file = st.file_uploader("Upload do PDF", type="pdf")
-    if st.button("Processar no Servidor"):
-        if uploaded_file:
-            # Envia o arquivo via POST para o endpoint do FastAPI
-            files = {"file": (uploaded_file.name, uploaded_file.getvalue(), "application/pdf")}
-            response = requests.post(f"{API_URL}/process-pdf", files=files)
-            
-            if response.status_code == 200:
-                st.success(response.json().get("message"))
-            else:
-                # Mostra o erro exato que veio do servidor
-                erro_detalhe = response.json().get("detail", "Erro desconhecido")
-                st.error(f"Erro no Servidor: {erro_detalhe}")
-            st.success(response.json()["message"])
+def main():
+    """Função principal da aplicação"""
+    
+    # Configurar página
+    st.set_page_config(
+        page_title=PAGE_TITLE,
+        page_icon=PAGE_ICON,
+        layout=PAGE_LAYOUT
+    )
+    
+    # Inicializar estado
+    initialize_session_state()
+    
+    # Renderizar componentes
+    render_header()
+    
+    # Seção de upload na sidebar
+    uploaded_file = render_pdf_upload_section()
+    
+    # Processar PDF
+    pdf_processed = process_pdf_button(uploaded_file)
+    
+    # Seção de chat
+    col1, col2 = st.columns([3, 1])
+    
+    with col1:
+        # Renderizar histórico de mensagens
+        render_chat_messages()
+        
+        # Entrada de chat
+        user_input = render_chat_input()
+        
+        # Processar entrada do usuário
+        if user_input:
+            handle_user_message(user_input)
+    
+    with col2:
+        render_sidebar_info()
 
-# Histórico de Chat (Lógica local do Front)
-if "messages" not in st.session_state:
-    st.session_state.messages = []
 
-for m in st.session_state.messages:
-    with st.chat_message(m["role"]):
-        st.write(m["content"])
-
-prompt = st.chat_input("Pergunte algo...")
-if prompt:
-    st.chat_message("user").write(prompt)
-    st.session_state.messages.append({"role": "user", "content": prompt})
-
-    # Faz a requisição para o endpoint de pergunta
-    res = requests.post(f"{API_URL}/ask", json={"question": prompt})
-    answer = res.json()["answer"]
-
-    with st.chat_message("assistant"):
-        st.write(answer)
-    st.session_state.messages.append({"role": "assistant", "content": answer})
+if __name__ == "__main__":
+    main()

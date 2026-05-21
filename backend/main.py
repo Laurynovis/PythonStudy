@@ -1,71 +1,67 @@
-from fastapi import FastAPI, UploadFile, File, HTTPException
+"""
+Aplicação FastAPI Principal - Chat com PDF usando RAG
+"""
+
+import logging
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
-import os
 
-# Imports da lógica que já validamos
-from PyPDF2 import PdfReader
-from langchain_text_splitters import CharacterTextSplitter
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_community.vectorstores import FAISS
-from langchain_groq import ChatGroq
-from langchain_core.prompts import PromptTemplate
-from langchain_core.runnables import RunnablePassthrough
-from langchain_core.output_parsers import StrOutputParser
+from config import (
+    APP_TITLE,
+    APP_VERSION,
+    APP_DESCRIPTION,
+    ALLOWED_ORIGINS,
+    LOG_LEVEL,
+)
+from api.routes import router
 
+# Configurar logging
+logging.basicConfig(level=LOG_LEVEL)
+logger = logging.getLogger(__name__)
+
+# Carregar variáveis de ambiente
 load_dotenv()
 
-minhaapi = FastAPI()
+# Criar aplicação FastAPI
+app = FastAPI(
+    title=APP_TITLE,
+    version=APP_VERSION,
+    description=APP_DESCRIPTION,
+)
 
-# Variável global para manter o banco em memória (em prod usaríamos Redis ou ChromaDB)
-vector_store = None
-embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
+# Adicionar CORS middleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
-@minhaapi.post("/process-pdf")
-async def process_pdf(file: UploadFile = File(...)):
-    global vector_store
-    try:
-        pdf_reader = PdfReader(file.file)
-        text = ""
-        for page in pdf_reader.pages:
-            text += page.extract_text()
+# Incluir rotas
+app.include_router(router)
 
-        if not text:
-            raise ValueError("O PDF parece estar vazio ou não contém texto legível.")
 
-        text_splitter = CharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
-        chunks =                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          text_splitter.split_text(text)
+@app.on_event("startup")
+async def startup_event():
+    """Evento executado no startup da aplicação"""
+    logger.info(f"🚀 {APP_TITLE} iniciado - v{APP_VERSION}")
 
-        # Log de progresso no terminal do Backend
-        print(f"PDF lido com sucesso. Gerados {len(chunks)} pedaços de texto.")
 
-        vector_store = FAISS.from_texts(chunks, embeddings)
-        
-        return {"status": "success", "message": "PDF indexado com sucesso!"}
-    except Exception as e:
-        
-        print(f"ERRO NO BACKEND: {str(e)}") 
-        raise HTTPException(status_code=500, detail=str(e))
+@app.on_event("shutdown")
+async def shutdown_event():
+    """Evento executado no shutdown da aplicação"""
+    logger.info("🛑 Aplicação encerrada")
 
-@minhaapi.post("/ask")
-async def ask(data: dict):
-    global vector_store
-    if not vector_store:
-        raise HTTPException(status_code=400, detail="Nenhum PDF processado.")
+
+if __name__ == "__main__":
+    import uvicorn
     
-    question = data.get("question")
-    
-    llm = ChatGroq(model="llama-3.1-8b-instant")
-    retriever = vector_store.as_retriever()
-    
-    prompt = PromptTemplate.from_template(
-        "Responda em Português usando o contexto: {context}\nPergunta: {question}"
+    uvicorn.run(
+        "main:app",
+        host="0.0.0.0",
+        port=8080,
+        reload=True,
+        log_level=LOG_LEVEL.lower()
     )
-
-    chain = (
-        {"context": retriever | (lambda docs: "\n\n".join(d.page_content for d in docs)), 
-         "question": RunnablePassthrough()}
-        | prompt | llm | StrOutputParser()
-    )
-
-    response = chain.invoke(question)
-    return {"answer": response}
