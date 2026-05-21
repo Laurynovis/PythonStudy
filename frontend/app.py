@@ -6,7 +6,7 @@ st.set_page_config(page_title="Client - Chat PDF")
 st.title("Rag brabo")
 
 # URL do seu Backend FastAPI
-API_URL = "http://localhost:8000"
+API_URL = "http://localhost:8080"
 
 with st.sidebar:
     uploaded_file = st.file_uploader("Upload do PDF", type="pdf")

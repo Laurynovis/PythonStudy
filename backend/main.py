@@ -14,14 +14,13 @@ from langchain_core.output_parsers import StrOutputParser
 
 load_dotenv()
 
-app = FastAPI()
+minhaapi = FastAPI()
 
 # Variável global para manter o banco em memória (em prod usaríamos Redis ou ChromaDB)
 vector_store = None
 embeddings = HuggingFaceEmbeddings(model_name="all-MiniLM-L6-v2")
 
-@app.post("/process-pdf")
-@app.post("/process-pdf")
+@minhaapi.post("/process-pdf")
 async def process_pdf(file: UploadFile = File(...)):
     global vector_store
     try:
@@ -34,7 +33,7 @@ async def process_pdf(file: UploadFile = File(...)):
             raise ValueError("O PDF parece estar vazio ou não contém texto legível.")
 
         text_splitter = CharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
-        chunks = text_splitter.split_text(text)
+        chunks =                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          text_splitter.split_text(text)
 
         # Log de progresso no terminal do Backend
         print(f"PDF lido com sucesso. Gerados {len(chunks)} pedaços de texto.")
@@ -43,11 +42,11 @@ async def process_pdf(file: UploadFile = File(...)):
         
         return {"status": "success", "message": "PDF indexado com sucesso!"}
     except Exception as e:
-        # ISSO AQUI VAI TE MOSTRAR O ERRO REAL NO TERMINAL
+        
         print(f"ERRO NO BACKEND: {str(e)}") 
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post("/ask")
+@minhaapi.post("/ask")
 async def ask(data: dict):
     global vector_store
     if not vector_store:
